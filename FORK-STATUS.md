@@ -232,3 +232,19 @@ Prod restaurada y verificada (health 200, KV 1.083.582, smoke OK).
   v0.4.0 archivado. Papers: Agrawal et al. "On Evaluating Performance of LLM
   Inference Systems" (10-nov, DOI 10.1145/3815789.3827963) — RELEVANTE para el
   protocolo de bench del re-test (valida multi-fase; sugiere métricas extra).
+
+### VEREDICTO re-test 1.5.3 (15-nov, release del día): hang PCIe PERSISTE — sellado con matriz definitiva
+
+3 ventanas (logs en `legs-v153-evidencia/`), unsloth NVFP4 + MTP4 nativo (`{"method":"mtp","num_speculative_tokens":4}`),
+TP2 200K, entorno limpio (post-swap, gates de VRAM real):
+
+| Leg | Variante | Resultado |
+|---|---|---|
+| v153-a | default | FAIL en el NUEVO check de arranque de 1.5.3 (free VRAM ≥ util×total: 21,08 < 28,56 GiB) — VRAM de prod liberándose async tras SIGKILL; harness corregido con `memory.used` real |
+| v153-b | gates de VRAM real (0M/749M al boot) | pesos OK (**18,1 GiB**), torch.compile OK → **HANG en `determine_available_memory`** (`collective_rpc`, "No available shared memory broadcast block" ×15) |
+| v153-c | + `NCCL_P2P_DISABLE=1`, budget 25 min | mismo hang, mismo punto |
+
+Los fixes de capability/compiled-models de la release (#1498/#1496/#1494) **no curan** el defecto PCIe TP2.
+Matriz publicada en #1465 (comentario 6903060634) con oferta de validación same-day. **Prod permanece en el
+sprint 1.5.1** (throughput-mode; sirve el mismo checkpoint + DFlash2 sin problema). La migración a la línea
+1.5.x queda bloqueada por el hang hasta fix upstream — re-test inmediato garantizado en este rig.
