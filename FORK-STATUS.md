@@ -248,3 +248,19 @@ Los fixes de capability/compiled-models de la release (#1498/#1496/#1494) **no c
 Matriz publicada en #1465 (comentario 6903060634) con oferta de validación same-day. **Prod permanece en el
 sprint 1.5.1** (throughput-mode; sirve el mismo checkpoint + DFlash2 sin problema). La migración a la línea
 1.5.x queda bloqueada por el hang hasta fix upstream — re-test inmediato garantizado en este rig.
+
+### Barrido 17-nov: #1422 CERRADA con fix upstream — "it was our bug, not your configuration"
+
+- **#1422** (regresión de prefix cache que reportamos): cerrada por yangzhuxinyzx el 13-nov — root cause era upstream,
+  arreglada en **#1492** (main `43d2c0897`). Nuestro datapoint (hit 86-97% sin align en sprint 1.5.1) ayudó a acotarla.
+- **Audit batch #1527 (16-nov): 34 PRs mergeados a main**, entre ellos `b73ac024` (recover stale partial-prefix hit —
+  misma familia), drift recovery callable, recuperación multimodal, BA verify policy en mixed GDN fastpath.
+- Commits SM70 en ventana: `8a97204f` **[Perf][SM70][Qwen3.8] decode-output 64-token prefix cache**; `2d05ba9d`
+  spec-decode structured-output. PRs SM70 abiertos: #1543 (BF16 PLE disk offload), #1535 (hold workspace block-FP8
+  solo con graphs cap), #1528 (FlashAttnV100 fallback FP8 bridge).
+- v1.5.3 sigue Latest: **la 1.5.4 acumula** (batch + robustez) — próximo objetivo de re-test cuando cure el hang
+  PCIe de #1465 (nuestro comentario 6903060634 del 15-nov sigue sin respuesta).
+- NUEVOS vigilados (del deepresearch 15-nov): **dg1kjd/sglang-sxm2** (pushes 13-14 nov: soporte Qwen3.8-Flash-Next +
+  fixes Claude Code/Anthropic keepalive — WATCH→RELEVANTE-lite) y **haohervchb/sglang-V100** (Docker v5.2 del 11-nov).
+- Nulls: fork propio (sin cambios), q27 (05-nov), cutile-rs (archivado). Papers: Kimi K3 (delta attention industrial)
+  WATCH-lite; arXiv 429, fallback OpenAlex.
