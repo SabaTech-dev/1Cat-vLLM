@@ -1,0 +1,16 @@
+# Gitleaks config 1Cat-vLLM — card 1c9c5986 (pick 🅲 «Todo a baseline sin rotar», poll 45752, 08-dic)
+# Suprime los 2 ficheros residuales REAL-ish del baseline 07-dic (commit 735e4c6):
+#   benchmarks/deepseek_v41/serve-ds41-phase3.yaml (sk-ds41-*)
+#   docs/benchmarks/qsa_sxm2_20261011/scorer-codegen.json (tokens alta entropía)
+# Riesgo exposición fork público ACEPTADO por el dueño (rotación deferred — re-abrir solo por orden Joker).
+# La capa fingerprint (.gitleaksignore, 1863 FPs confirmados) sigue activa e intacta.
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Pick 🅲 08-dic: residuales aceptados (scorer-codegen + serve-ds41) — rotación deferred (owner)"
+paths = [
+  '''(^|/)docs/benchmarks/qsa_sxm2_20261011/scorer-codegen\.json$''',
+  '''(^|/)benchmarks/deepseek_v41/serve-ds41-phase3\.yaml$''',
+]

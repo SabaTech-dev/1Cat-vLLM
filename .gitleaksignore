@@ -3,6 +3,9 @@
 # artifacts cudnn generados, fixtures docs/design, identificadores de codigo (_KEY_DTYPE etc.)
 # NO suprimido (REAL-ish, fork publico — decision del dueno): benchmarks/deepseek_v41/serve-ds41-phase3.yaml (sk-ds41-*)
 # y docs/benchmarks/qsa_sxm2_20261011/scorer-codegen.json (32 tokens alta entropia)
+# UPDATE 08-dic (card 1c9c5986 — pick 🅲 «Todo a baseline sin rotar», poll 45752): los 2
+# ficheros "NO suprimido" quedan suprimidos via .gitleaks.toml (paths) — riesgo exposición
+# fork público ACEPTADO por el dueño; rotación deferred (re-abrir solo por orden Joker).
 tests/kernels/test_deepseek_v4_sm70_indexer.py:generic-api-key:46
 flashinfer-sm70/3rdparty/cccl/cub/cub/agent/agent_merge.cuh:generic-api-key:188
 flashinfer-sm70/3rdparty/cccl/cub/cub/agent/agent_merge.cuh:generic-api-key:211
