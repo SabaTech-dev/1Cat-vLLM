@@ -10880,6 +10880,19 @@ environment_variables: dict[str, Callable[[], Any]] = {
         acceleration_paths=("Gated DeltaNet",),
         user_visible=False,
     ),
+    "VLLM_SM70_GDN_AUTOTUNE_WARMUP": env_var(
+        lambda: bool(int(os.getenv("VLLM_SM70_GDN_AUTOTUNE_WARMUP", "0"))),
+        description=(
+            "SM70: warm the FLA GDN autotune selections with synthetic tensors "
+            "at layer construction, before the engine profiling dummy run."
+        ),
+        category="tuning",
+        declared_default="False",
+        effective_default="False",
+        automatic_conditions=(),
+        acceleration_paths=("Gated DeltaNet",),
+        user_visible=False,
+    ),
     "VLLM_SM70_GDN_KKT_BK": env_var(
         lambda: os.getenv("VLLM_SM70_GDN_KKT_BK"),
         description=(

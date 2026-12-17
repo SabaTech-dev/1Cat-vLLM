@@ -264,3 +264,54 @@ sprint 1.5.1** (throughput-mode; sirve el mismo checkpoint + DFlash2 sin problem
   fixes Claude Code/Anthropic keepalive — WATCH→RELEVANTE-lite) y **haohervchb/sglang-V100** (Docker v5.2 del 11-nov).
 - Nulls: fork propio (sin cambios), q27 (05-nov), cutile-rs (archivado). Papers: Kimi K3 (delta attention industrial)
   WATCH-lite; arXiv 429, fallback OpenAlex.
+
+### Decisión 18-nov (Joker): #1492 reservado para la campaña de la siguiente prueba
+
+- El bug de #1422 **NO afecta a prod en la práctica**: con TP2 la geometría anida en 832
+  (atención = draft = mamba) y el prefix cache acierta el 93,3 % (16,3M queries / 15,2M hits
+  desde el boot del 17-nov). El caso roto del reporter es TP4 (1664 vs 1648 → lcm 171.392).
+- **Prod NO recibe el workaround** (`--block-size/--mamba-block-size 2048`): orden Joker del
+  18-nov — reservamos el fix #1492 (43d2c0897) para la campaña de la siguiente prueba.
+- **Pendiente de campaña**: incorporar #1492 al re-test de la línea 1.5.x/1.5.4 (trae la
+  geometría oficial 2048/2048 para SM70 híbrido + warning de arranque si los bloques no
+  anidan). Ojo: el `origin/main` local está stale — el pull del upstream es paso de campaña.
+- Riesgo aceptado en la interim: geometría implícita frágil — un cambio de TP size o dtype
+  del drafter podría desanidar el redondeo sin aviso (el warning llega con el fix).
+
+### Release v1.5.4 (20-nov 04:51, 61 PRs / 157 commits) + revisión de flags/env que nos afectan + pack repomix
+
+- **v1.5.4 salió HOY** (wheel cu128 cp312, 293 MB; commit `1fa9c438bc`). Su rig de medidas: 4×V100-SXM2 TP4 a 300 W.
+- **Flags/env NUEVOS o cambiados vs nuestra 1.5.1.dev91** (revisión completa 20-nov):
+  - `--kv-cache-dtype int8_per_token_head` = NUEVO DEFAULT (#1552, INT8 sin pérdida de score); su receta 27B lo pasa explícito. Nuestro `fp8_e5m2` queda superado; `fp8_e4m3` opcional para single-request (-0,9 ms/paso).
+  - `--mixed-prefill-step-latency-ms 0`, `--partial-prefix-cache`, `--prefix-cache-retention-interval 8192`, `--enable-prompt-tokens-details`, `--default-chat-template-kwargs` — flags nuevos en su receta 27B oficial.
+  - Env nueva: `VLLM_1CAT_ADAPTIVE_MTP=auto` (EntMTP dinámico 2-5 drafts en SM70 con num_speculative_tokens=5).
+  - **Separación prefill/decode y partial prefix cache son DEFAULT del engine** (#1525) — nuestro O2 queda cubierto sin flag. `--prefill-schedule-interval` sigue SIN existir como CLI.
+  - `--max-num-batched-tokens 4096` es su receta oficial 27B (nuestro O2 validado upstream).
+  - Wheel sin nvcc: FlashQLA GDN prefill usa kernel precompilado (sin pérdida funcional); con nvcc compila a la primera.
+- **Bloqueos de nuestro rig SIGUE ABIERTOS**: #1465 (init crash TP2 2×V100, regresión vs 1.5.1), #1522 (Flash-Next vacío a C8), #719 (auto-round degenerado). Y 1.5.4 **NO testeó TP2** («本次没有做：双卡（TP2）») ni Docker en limpio — nuestro re-test TP2 es la prueba que falta.
+- **Fuente de verdad del repo**: pack repomix de la v1.5.4 generado (587 ficheros, 2,77M tokens, 10,4 MB) en `/srv/build-1cat/repomix/1cat-vllm-v1.5.4.xml` (docs/ completos + root md + vllm/config + arg_utils). Regenerar tras cada release:
+  `git worktree add /srv/repos/1Cat-vLLM-worktrees/<ver> <tag> && npx repomix --include "docs/**/*.md,*.md,vllm/config/**/*.py,vllm/engine/arg_utils.py" --style xml --output /srv/build-1cat/repomix/1cat-vllm-<ver>.xml <worktree>`
+  Worktree v1.5.4 en `/srv/repos/1Cat-vLLM-worktrees/v1.5.4` (tag traído del upstream GitHub — el origin local es SabaTech-dev y NO tiene los tags de release).
+- **Re-test en marcha**: imagen Docker construida con el Dockerfile oficial del bundle 1.5.3 + wheel 1.5.4 (tag `1cat/vllm-v100:1.5.4`), ventana con plain/MTP4/DFlash2-7 TP2 sobre nuestro coder390 NVFP4 con la receta oficial adaptada (INT8 KV, geometría anidada, partial prefix cache). Sonda usage-exacto, rollback garantizado.
+
+### Re-test v1.5.4 en nuestro rig (20-nov tarde/noche): NO SERVIBLE con nuestro checkpoint — crash del profiling multimodal
+
+- Imagen Docker construida con el Dockerfile oficial (bundle 1.5.3) + wheel 1.5.4 (`1cat/vllm-v100:1.5.4`, conservada).
+- **RCA**: el worker muere a los ~100 s en la inicialización — `ValueError: Failed to apply Qwen3VLProcessor on data={'text': '<|vision_start|><|image_pad|><|vision_end|>'} ... Found 1 <|image_pad|> tokens in the text but no images were passed` — el generador de prompts de profiling multimodal de 1.5.4 emite el placeholder de visión y llama al Qwen3VLProcessor SIN la imagen. Nuestra prod 1.5.1 con el MISMO checkpoint no lo sufre.
+- Contramedidas probadas y fallidas: quitar `image` de `--limit-mm-per-prompt` (receta oficial exacta) ✗; `--language-model-only` ✗ (muerte a los 20 s, error distinto); sin `--mm-processor-kwargs` ✗.
+- **No es el empaquetado ni los flags: es la vía de profiling multimodal de 1.5.4 con nuestro pack coder390 NVFP4 en TP2** (upstream probó TP4 con el pack Unsloth NVFP4 y NO testeó TP2 ni Docker en limpio — lo dice la propia release).
+- **Prod permanece en 1.5.1** (cuarta confirmación de que la línea 1.5.x sigue sin servir para nuestro rig sin trabajo: #1465 hang TP2, #1522 vacíos C8, este crash de profiling). Datapoint útil para upstream: repro mínimo = nuestro checkpoint + receta oficial 27B en TP2.
+- La imagen Docker y el wheel quedan conservados para el siguiente intento cuando upstream cure el profiling (o para portar el fix a nuestro fork).
+
+### Datapoint publicado en upstream (20-nov): #1555
+
+- Nuestro re-test 1.5.4 publicado como comentario en el issue **#1555** (duplicado exacto encontrado en la búsqueda formal: mismo error, mismo trace, reporter con TP4 PCIE + 1.5.3): https://github.com/1CatAI/1Cat-vLLM/issues/1555#issuecomment-7044520672
+- Aportado: confirmación en **v1.5.4 wheel** (el issue era 1.5.3), TP2 SXM2 (ellos TP4 PCIE), **transformers 5.23.0** (confirma la banda ≥5.15), y el **test del workaround `mm_processor_cache_gb=0` = FALLA** en nuestra config (los workers se cuelgan en shm_broadcast durante la init en vez del ValueError rápido — modo de fallo nuevo no documentado).
+- Enlace permanente para la campaña 1.5.x: cuando cure esto (+#1465 hang TP2), el re-test tiene receta lista.
+
+### Lead nuevo (23-nov, revisión squibloads/vllm-pcie-allreduce): prod TP2 despacha solo PYNCCL — el custom AR de TP2 no está admitido
+
+- Repo revisado a petición de Joker (squibloads/vllm-pcie-allreduce): parche para que el push kernel SM70 de 1Cat corra sobre PCIe P2P a **TP4** (75,9→91,5 tok/s Flash-Next en su box 2+2). **NO aplica a nuestro TP2** («Not covered: TP sizes other than 4»).
+- Verificado en nuestro rig: topología GPU0-GPU1 = **PHB** (PCIe por host bridge, SIN NVLink activo pese a ser SXM2), P2P writes/reads **OK**, sin ACS, IOMMU passthrough — prerrequisitos P2P cumplidos.
+- Hallazgo: el boot de prod (23-nov 14:43) despacha `Using ['PYNCCL'] all-reduce backends` — sin CUSTOM_ALLREDUCE. Pero el código del build (custom_all_reduce.py:214) admite world_size ≤ 2 aunque no haya full-connectivity (`if world_size > 2 and not fully_connected`). Discrepancia = lead de investigación: ¿por qué el custom AR no entra en el dispatch TP2? Si se admite, latencia de decode TP2 mejoraría (NCCL ~16 µs vs kernels custom 5-13 µs por mensaje a tamaños de decode, según mediciones del repo).
+- Contexto histórico: #652 (cerrada 31-oct) — deadlock del custom_all_reduce SM70 TP2 venía de las wheels precompiladas; nuestro prod es build fuente, así que el riesgo del deadlock histórico no aplica igual.
