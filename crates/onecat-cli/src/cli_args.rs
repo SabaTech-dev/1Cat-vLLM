@@ -522,6 +522,7 @@ pub(crate) enum Commands {
         #[arg(long)]
         no_strict: bool,
         /// Optional Bearer / x-api-key authentication secret (skips /health, /ready, /metrics).
+        /// If omitted, read from the ONECAT_API_KEY environment variable.
         #[arg(long)]
         api_key: Option<String>,
         /// Optional OTLP/HTTP JSON trace endpoint (falls back to OTEL_EXPORTER_OTLP_ENDPOINT at startup).
