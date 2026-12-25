@@ -2,6 +2,7 @@
 // Copyright (c) 2025-2026 1CatAI and contributors
 // 1Cat-vLLM 2.0.0 — Single-binary Rust CLI (`onecat doctor | plan | pack | engram | rebalance-pp | audit-ptx | verify | cache | bench | serve | router`).
 
+mod api_key;
 mod audit_ptx;
 mod bench;
 mod bench_report;
@@ -42,13 +43,6 @@ use crate::preflight::{
     PreflightInput, preflight_model_and_overlays, resolve_preflight_plan_with_scheduler,
 };
 use crate::verify_ci::{VerifyArgs, run_verify};
-
-/// `--api-key` wins. Without it, `ONECAT_API_KEY` keeps the secret out of the process table:
-/// the arguments of a process are readable by every user, its environment only by its owner.
-fn resolve_api_key(arg: Option<String>) -> Option<String> {
-    arg.or_else(|| std::env::var("ONECAT_API_KEY").ok())
-        .filter(|s| !s.trim().is_empty())
-}
 
 #[tokio::main]
 async fn main() -> Result<()> {
@@ -443,6 +437,8 @@ async fn main() -> Result<()> {
             pd_min_prompt,
             scheduler,
         } => {
+            // Resolved once, before any reader: the source is logged and the key never is.
+            let api_key = crate::api_key::resolve_api_key(api_key);
             let sched_policy = scheduler.into_policy_config_with_hicache(hicache_gb)?;
             let hicache_gb = hicache_gb.unwrap_or(0.0);
             let default_chat_template_kwargs = default_chat_template_kwargs
@@ -577,7 +573,7 @@ async fn main() -> Result<()> {
                 );
             }
             let ops_cfg = onecat_serve::ServeOpsConfig {
-                api_key: resolve_api_key(api_key),
+                api_key: api_key.key,
                 max_body_bytes: max_body_mb.max(1).saturating_mul(1024 * 1024),
                 max_queue_depth: max_queue_depth.max(1),
                 request_timeout_secs: request_timeout_s.max(1),
@@ -607,13 +603,14 @@ async fn main() -> Result<()> {
             max_body_mb,
             request_timeout_s,
         } => {
+            let api_key = crate::api_key::resolve_api_key(api_key);
             let router_cfg = onecat_serve::RouterConfig {
                 workers,
                 prefill_workers: prefill,
                 decode_workers: decode,
                 host,
                 port,
-                api_key: resolve_api_key(api_key),
+                api_key: api_key.key,
                 tokenizer_path: tokenizer,
                 health_interval_secs,
                 balance_threshold,

@@ -584,6 +584,7 @@ pub(crate) enum Commands {
         #[arg(long, default_value_t = 18000)]
         port: u16,
         /// Optional Bearer / x-api-key authentication secret.
+        /// If omitted, read from the ONECAT_API_KEY environment variable.
         #[arg(long)]
         api_key: Option<String>,
         /// Optional tokenizer.json or model directory for exact token_chain_v1 radix-digest alignment.
