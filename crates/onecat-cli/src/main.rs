@@ -43,6 +43,13 @@ use crate::preflight::{
 };
 use crate::verify_ci::{VerifyArgs, run_verify};
 
+/// `--api-key` wins. Without it, `ONECAT_API_KEY` keeps the secret out of the process table:
+/// the arguments of a process are readable by every user, its environment only by its owner.
+fn resolve_api_key(arg: Option<String>) -> Option<String> {
+    arg.or_else(|| std::env::var("ONECAT_API_KEY").ok())
+        .filter(|s| !s.trim().is_empty())
+}
+
 #[tokio::main]
 async fn main() -> Result<()> {
     tracing_subscriber::fmt()
@@ -570,7 +577,7 @@ async fn main() -> Result<()> {
                 );
             }
             let ops_cfg = onecat_serve::ServeOpsConfig {
-                api_key: api_key.filter(|s| !s.trim().is_empty()),
+                api_key: resolve_api_key(api_key),
                 max_body_bytes: max_body_mb.max(1).saturating_mul(1024 * 1024),
                 max_queue_depth: max_queue_depth.max(1),
                 request_timeout_secs: request_timeout_s.max(1),
@@ -606,7 +613,7 @@ async fn main() -> Result<()> {
                 decode_workers: decode,
                 host,
                 port,
-                api_key: api_key.filter(|s| !s.trim().is_empty()),
+                api_key: resolve_api_key(api_key),
                 tokenizer_path: tokenizer,
                 health_interval_secs,
                 balance_threshold,
