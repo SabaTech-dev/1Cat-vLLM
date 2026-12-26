@@ -99,3 +99,72 @@ Reversibles e internos; tomados sin preguntar. Se repiten en el cierre.
 7. **Cierre:** documento de feature nuevo, handoff, documentación propagada, Engram y registro de decisiones.
 
 Lo que no se hace (ver «Out of scope») y lo asumido (A1 a A3) no entra en esta orden.
+
+---
+
+# Segunda ronda — Pendientes tras la validación de 1CatRT v2.1.0 (26-dic-2026)
+
+- Fecha: 2026-12-26 (ronda abierta a las 09:30 UTC)
+- Objetivo: decidir qué se hace con los restos de la candidatura rechazada de 1CatRT v2.1.0 y con lo aprendido, de modo que el trabajo quede cerrado (publicado o descartado a propósito) y sin riesgo de uso por error.
+- Registro: este fichero.
+- Regla de Joker para esta ronda (literal, 26-dic-2026): «Siempre usa @grill-me para las decisiones que sean para mi».
+
+## Hechos verificados
+
+- Ninguna candidatura cumple el criterio; producción y fallback no cambian — evidencia: `odd/tasks/v210-muse-qwen4.md` (E7 y E8), commit `5f8ee45709`; comprobado el 26-dic.
+- Producción sigue sana siete horas después: `active` desde las 00:41 UTC, health 200, unidad `muse`, 0 reinicios, 0 «NVRM: Xid» — evidencia: `systemctl show onecat-vllm-prod.service`, `journalctl -k -b | grep 'NVRM: Xid'`; comprobado 2026-12-26 09:16 UTC.
+- Qwen4 sobre v2.1.0 muere por falta de VRAM en la torre de visión con la tanda de 8 peticiones concurrentes — evidencia: `legs-v210-qwen4-20261225/server_onecat-v2-v210-qwen4.log:1230-1231` (`requested 55910400 B, 33030144 B free of 34072559616 B`, `tower_types.rs:521`); comprobado 2026-12-26.
+- v2.1.0 ya contiene el margen posterior a la caché KV del PR #2131, y no basta con varias peticiones de visión a la vez — evidencia: `git grep -l post_kv_aux_headroom 256a7a2551` da 5 ficheros (0 en `72fbcb690`, la base del fallback); PR #2123 cerrado el 23-dic como sustituido por #2131 (comentario de `yangzhuxinyzx`); comprobado 2026-12-26.
+- Upstream ya sigue este fallo: issue #1956 «Qwen4-35B-A3B-NVFP4: vision workspace OOM (engine aborts)», abierto, con nota del 19-dic «arreglado en main, no en ninguna release»; su último comentario (23-dic, `ON-works`) describe una imagen de 1920×1080 con OOM en 2× V100-32GB con DFlash2. La concurrencia de 8 peticiones sobre v2.1.0 no está reportada — evidencia: `gh issue view 1956`; comprobado 2026-12-26. La búsqueda por texto de `gh issue list --search` devuelve vacío en este repositorio hasta para «vision»; el listado y el filtro en local sí funcionan.
+- Las dos patas de Muse (producción actual y v2.1.0) pasan ese mismo banco de visión con 0 errores en las tandas de 4 y 8 peticiones, sin OOM ni aborto; en ambas `api131` falla por TTFT de 94 a 95 s frente al umbral de 90 s — evidencia: `legs-v210-muse-20261225/leg_*.vision.json` y `postbench2.txt`; comprobado 2026-12-26.
+- El arnés registra la comprobación posterior 2 y no la cuenta: `run-cfg.sh:401-409`, tope `POST_BENCH2_MAX_S` (600 s en estas ventanas), salida en `leg_*.postbench2.txt`; de ahí `fallos=0` con el motor muerto — evidencia: lectura del guion; comprobado 2026-12-26.
+- Artefactos de la candidatura: binario `out-v210-key-20261225` 1,1 GB; pack `qwen4-35b-uncensored-nvfp4-v210-tp2` 43 GB; pruebas `test-v210-key-20261225` 3,3 GB; runtimes `/srv/llm-stack/onecat-v2-{muse,qwen4}-v210-20261225` 40 y 87 GB aparentes, 63 KB propios (enlaces duros); `/srv` con 915 GB libres de 1,9 TB. `switch-engine.sh` (401 líneas) acepta `--to muse210` y `--to q210`; unidades `.muse210` y `.q210` presentes sin instalar — evidencia: `du -sh`, `df -h`, `ls`; comprobado 2026-12-26.
+- Sin publicar: `1Cat-vLLM` `main` 1 commit por delante (`5f8ee45709`); `~/.openclaw` rama `config-baseline-20261216` con 1 commit local de otra sesión (`f3a0578`, 26-dic 00:03, documentación de estado) y 4 ficheros míos modificados sin confirmar; 191 cambios ajenos en ese repositorio; rama `prod/v2.1.0-key` @ `4cdf7109fc` (2 commits sobre la etiqueta) sólo en el clon `/srv/repos/1Cat-vLLM-v2-main-20261224`, que no tiene remoto del fork. Cuenta de `gh` del host: `SabaTech-dev` — evidencia: `git status -sb`, `git log`, `gh api user`; comprobado 2026-12-26.
+- Skills sin las lecciones: `v100-engine-ab-bench` (`/srv/repos/sabatech-opencode-jokerserver/skills/`) sin `postbench2` ni `P_PORT`; `1cat-v2` (`~/.openclaw/skills/1cat-v2/`) sin v2.1.0 ni el fallo de visión — evidencia: `grep -c`; comprobado 2026-12-26.
+- Sin borrar (la política de permisos del runtime bloquea `rm` en `/tmp/opencode`): `v210-diag-probe.5RzltV`, `v210-restaurar.UlI8u7`, `v210-test`, `verify-v210-mutada.sh`, `verify-v210-restaurar.o2oLw2`, `espejo-v210-*.md`, `assess-v210-close-*.{json,err}`; unos 150 KB.
+
+## Decisiones
+
+| # | Date | Question | Answer (verbatim) | Rationale |
+| --- | --- | --- | --- | --- |
+| D8 | 2026-12-26 | ¿Cómo aportar a upstream la evidencia de que el margen del #2131 no cubre 8 peticiones de visión concurrentes? | «Comentar en el issue #1956 (Recommended)» | Aporta el dato donde ya se sigue el fallo, sin duplicar issue; es lo que piden sus reglas de contribución |
+| D9 | 2026-12-26 | ¿Qué hacer con los destinos `muse210`/`q210` de `switch-engine.sh` y los artefactos de la candidatura? | «Retirar y conservar (Recommended)» | Elimina la vía de conmutación errónea a un motor que muere con visión, sin parar producción y conservando lo necesario para revalidar |
+| D10 | 2026-12-26 | ¿Publicar la rama `prod/v2.1.0-key` en el fork? | «Subirla al fork (Recommended)» | Custodia fuera del host del módulo y las pruebas del parche de clave; repite D3 |
+| D11 | 2026-12-26 | ¿Publicar la documentación de esta ronda (`1Cat-vLLM` `main` y `~/.openclaw`)? | «Subir documentación (Recommended)» | Documentación verificada; la ficha de estado es lo que Alfred lee al arrancar; mismo criterio que D1 y D2 |
+| D12 | 2026-12-26 | ¿Corregir el arnés para que un motor caído en las comprobaciones posteriores no cierre como ventana limpia? | «Contar motor caído (Recommended)» | Cierra el hueco que dejó pasar una candidata que habría tumbado el fallback; sin GPU ni parada |
+| D13 | 2026-12-26 | ¿Llevar las lecciones de esta ronda a las skills `v100-engine-ab-bench` y `1cat-v2`? | «Añadir a las skills (Recommended)» | La próxima sesión carga la skill y no `MEMORY.md`; cambio de documentación |
+| D14 | 2026-12-26 | Cierre de la ronda: ¿confirmas las seis decisiones, los supuestos y el orden de ejecución? | «Confirm and execute (Recommended)» | Las seis opciones son las recomendadas; reversibles salvo las publicaciones, que son de documentación y de una rama de parche |
+
+Ejecución iniciada a las 09:48 UTC del 26-dic.
+
+## Avance de la ejecución
+
+- 10:05 UTC: **D9 hecha.** `switch-engine.sh` vuelve a 379 líneas, byte a byte igual a `switch-engine.sh.bak-20261225-v210`; `--to muse210` y `--to q210` se rechazan con FATAL (código 1) antes de tocar nada; `switch_test.sh` 44 de 44 (dos controles nuevos de rechazo, observados ROJO y VERDE), `muse_test.sh` 26 de 26; unidades `.muse210` y `.q210` movidas a `~/backups/2026-12-26-switch-engine-sin-v210/`. Verificador independiente de sólo lectura: PASS, sin bloqueantes (ninguna unidad, temporizador ni cron lanza los guiones obsoletos `v210-switch-*`). Valoración nativa: no disponible (`unassessable`: el servicio no está versionado). Producción sin cambios antes y después.
+- 10:10 UTC: **D12 hecha.** `work/window_health.sh` (nuevo) evalúa al cerrar cada pata `validacion.json`, `postbench2.txt` y el registro del servidor; `run-cfg.sh` suma sus fallos al recuento e imprime una tabla de salud. Con los datos de esta noche, sin GPU: la pata muerta de Qwen4 da 3 fallos y las tres patas de control dan 0; `window_health.sh --selftest` 9 de 9; `v210_test`, `oc_selftest`, `main1223_test` y `pcie1224_test` a 0 fallos. Corrección del padre: las dos asignaciones `|| FAILED=1` pasan a sumar, para que el contador no retroceda. Límite: la integración en `run-cfg.sh` no se ha ejecutado en una ventana real (pararía producción); se comprobará en la próxima.
+- Incidencia durante la ejecución: `gentle-ai review assess --cwd ~/services/onecat-v2-prod` (llamada del agente para valorar D9) dejó en ese directorio de servicio un repositorio Git vacío (creado 09:55:55 UTC, 0 objetos, 0 commits), donde vive `onecat-env.sh` con la clave de API. Se movió, sin borrar, a `~/backups/2026-12-26-switch-engine-sin-v210/git-vacio-creado-en-el-servicio/`; el servicio volvió a su estado previo. Pendiente de la decisión del dueño sobre informarlo (procedimiento de defectos de Gentle AI).
+
+## Supuestos (reversibles e internos, tomados sin preguntar)
+
+- Los temporales de `/tmp/opencode` se quedan donde están hasta que el dueño los borre: no hay vía permitida para el agente y ocupan 150 KB.
+- `KV_TOKENS_Q210` no se fija: su destino no se usa.
+- `1_Estado_actual.md` de `/srv/llm-stack` no se toca: producción no cambió.
+- Los guiones de la ventana `muse → muse210` (`v210-switch-window-20261225.sh` y `v210-switch-launch-20261225.sh`) quedan obsoletos al retirar `muse210`: se conservan (el agente no puede borrarlos por la política del runtime) y se marcan como obsoletos en el inventario.
+- El comentario del #1956 se escribe en inglés, que es el idioma del repositorio.
+- Duración estimada de la ejecución: hora y media a dos horas, sin parar producción.
+
+## Fuera de alcance
+
+- Investigar el cálculo del margen de v2.1.0 o proponer un PR (opción C de D8, no elegida).
+- Ampliar el tope de la comprobación posterior 2 o arreglar `api24` (opción C de D12, no elegida).
+- Borrar los artefactos de la candidatura (opción C de D9, no elegida).
+- Cambiar producción o el fallback: ninguna candidatura cumple.
+
+## Orden de ejecución
+
+1. **D9**: copia de seguridad de `switch-engine.sh` y de las dos unidades; retirar los destinos `muse210` y `q210` y las unidades `.muse210` y `.q210`; controles `switch_test.sh` (esperado 42 de 42) y `muse_test.sh` (26 de 26); `--dry-run --to q210` debe rechazarse sin tocar nada; verificador independiente de sólo lectura; README del servicio e `INFRA.md` actualizados. Producción no se para.
+2. **D12**: cambio en `run-cfg.sh` (al cerrar cada pata, servidor sin respuesta, grupo TP abortado o visión con errores suman a `fallos`; los fallos de medición propios quedan como aviso), con prueba ROJO y VERDE sobre las patas de esta noche sin GPU, `bash -n` y las autopruebas del arnés.
+3. **D11**: en `~/.openclaw`, confirmar sólo los 4 ficheros de documentación y subir `config-baseline-20261216` (se lleva el commit `f3a0578` de otra sesión); en `1Cat-vLLM`, confirmar este registro con la ronda y subir `main`.
+4. **D10**: añadir el remoto del fork en el clon del motor y publicar `prod/v2.1.0-key`.
+5. **D8**: comentario de reproducción en el issue #1956 con la cuenta `SabaTech-dev`, sin claves ni rutas internas; enlazarlo en la ficha de estado y aquí.
+6. **D13**: después del paso 3, confirmar en local las lecciones en `1cat-v2` (repositorio `~/.openclaw`) y en `v100-engine-ab-bench` (repositorio `sabatech-opencode-jokerserver`); sin subir.
+7. Cierre: handoff, ficha de estado, nota diaria, Engram e informe.
