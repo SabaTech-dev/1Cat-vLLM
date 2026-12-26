@@ -134,6 +134,9 @@ Lo que no se hace (ver «Out of scope») y lo asumido (A1 a A3) no entra en esta
 | D12 | 2026-12-26 | ¿Corregir el arnés para que un motor caído en las comprobaciones posteriores no cierre como ventana limpia? | «Contar motor caído (Recommended)» | Cierra el hueco que dejó pasar una candidata que habría tumbado el fallback; sin GPU ni parada |
 | D13 | 2026-12-26 | ¿Llevar las lecciones de esta ronda a las skills `v100-engine-ab-bench` y `1cat-v2`? | «Añadir a las skills (Recommended)» | La próxima sesión carga la skill y no `MEMORY.md`; cambio de documentación |
 | D14 | 2026-12-26 | Cierre de la ronda: ¿confirmas las seis decisiones, los supuestos y el orden de ejecución? | «Confirm and execute (Recommended)» | Las seis opciones son las recomendadas; reversibles salvo las publicaciones, que son de documentación y de una rama de parche |
+| D15 | 2026-12-26 | ¿Informo del defecto de `gentle-ai review assess` (crea un `.git` vacío en un directorio que no es repositorio)? Sobre de tres opciones del procedimiento de defectos de Gentle AI. | «Informar y continuar (Recommended)» | Defecto reproducible con `gentle-ai 5.3.1-saba.4`; puede dejar un repositorio vacío junto a secretos; el dueño mantiene un fork del proyecto |
+
+- **Resultado de D15 (26-dic, 10:40 UTC): no procede informe.** El repositorio vacío que la revisión arranca («bootstrap») en un `--cwd` que no es un repositorio Git es comportamiento intencional de `gentle-ai`: el issue #6455 de `Gentleman-Programming/gentle-ai` (abierto) lo declara así citando la disposición del mantenedor en #4466 (`internal/reviewtransaction/repository_bootstrap.go`; PRs #3885 y #3883, «bootstrap local Git for a genuinely unversioned workspace»). No hay defecto equivalente que informar: no se crea issue ni se comenta. Regla práctica para este host: no ejecutar `gentle-ai review assess` fuera de la raíz de un repositorio Git. Búsqueda definitiva en abiertos y cerrados de `Gentleman-Programming/gentle-ai` (siete consultas más el control de funcionamiento, y PRs); lo único pendiente del dueño era este consentimiento y queda cerrado.
 
 Ejecución iniciada a las 09:48 UTC del 26-dic.
 
@@ -146,7 +149,7 @@ Ejecución iniciada a las 09:48 UTC del 26-dic.
 - 10:12 UTC: **D10 hecha.** Rama `prod/v2.1.0-key` (`4cdf7109fc`) publicada en `SabaTech-dev/1Cat-vLLM`.
 - 10:13 UTC: **D8 hecha.** Comentario de reproducción en el issue #1956: https://github.com/1CatAI/1CatRT/issues/1956#issuecomment-8090517392.
 - 10:18 UTC: **D13 hecha.** Lecciones en `v100-engine-ab-bench` (commit local `e2b51e3`, sin subir) y en `1cat-v2` (fichero editado; `~/.openclaw/skills` está ignorado por git, sin commit).
-- Cierre de la ronda: las seis decisiones ejecutadas. Pendiente sólo del dueño: consentimiento para informar el defecto de `gentle-ai review assess` (sobre de tres opciones del procedimiento de defectos). Detalle en `odd/tasks/v210-muse-qwen4.md` (E10).
+- Cierre de la ronda: las siete decisiones ejecutadas (D8 a D15). Sin pendientes del dueño en esta ronda. Detalle en `odd/tasks/v210-muse-qwen4.md` (E10 y E11).
 
 ## Supuestos (reversibles e internos, tomados sin preguntar)
 
