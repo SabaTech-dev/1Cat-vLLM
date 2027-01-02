@@ -625,3 +625,80 @@ async fn main() -> Result<()> {
         }
     }
 }
+
+#[cfg(test)]
+mod resolve_api_key_tests {
+    use super::resolve_api_key;
+    use std::sync::Mutex;
+
+    // set_var/remove_var mutate process-global state and are unsafe in edition 2024;
+    // this lock serializes the tests that touch ONECAT_API_KEY.
+    static ENV_LOCK: Mutex<()> = Mutex::new(());
+
+    fn with_env(value: Option<&str>, f: impl FnOnce()) {
+        let _guard = ENV_LOCK.lock().unwrap();
+        match value {
+            Some(v) => unsafe { std::env::set_var("ONECAT_API_KEY", v) },
+            None => unsafe { std::env::remove_var("ONECAT_API_KEY") },
+        }
+        f();
+        unsafe { std::env::remove_var("ONECAT_API_KEY") };
+    }
+
+    #[test]
+    fn valid_flag_wins_over_env() {
+        with_env(Some("env-key"), || {
+            assert_eq!(resolve_api_key(Some("flag-key".into())), Some("flag-key".into()));
+        });
+    }
+
+    #[test]
+    fn env_used_when_flag_absent() {
+        with_env(Some("env-key"), || {
+            assert_eq!(resolve_api_key(None), Some("env-key".into()));
+        });
+    }
+
+    #[test]
+    fn both_absent_is_none() {
+        with_env(None, || assert_eq!(resolve_api_key(None), None));
+    }
+
+    #[test]
+    fn empty_env_is_none() {
+        with_env(Some(""), || assert_eq!(resolve_api_key(None), None));
+    }
+
+    #[test]
+    fn whitespace_only_env_is_none() {
+        with_env(Some("   "), || assert_eq!(resolve_api_key(None), None));
+    }
+
+    #[test]
+    fn empty_flag_does_not_fall_back_to_env() {
+        with_env(Some("env-key"), || {
+            assert_eq!(resolve_api_key(Some(String::new())), None);
+        });
+    }
+
+    #[test]
+    fn whitespace_flag_does_not_fall_back_to_env() {
+        with_env(Some("env-key"), || {
+            assert_eq!(resolve_api_key(Some("   ".into())), None);
+        });
+    }
+
+    #[test]
+    fn env_value_used_verbatim_without_trim() {
+        with_env(Some("  padded-key  "), || {
+            assert_eq!(resolve_api_key(None), Some("  padded-key  ".into()));
+        });
+    }
+
+    #[test]
+    fn valid_flag_ignores_blank_env() {
+        with_env(Some(""), || {
+            assert_eq!(resolve_api_key(Some("flag-key".into())), Some("flag-key".into()));
+        });
+    }
+}
